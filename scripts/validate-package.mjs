@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 const root = resolve(process.argv[2] || process.cwd());
 const allowed = new Set([
   "manifest.json", "background.js", "content.js", "detector.js", "popup.html", "popup.js",
-  "options.html", "options.js", "icons", "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs", "scripts", "test"
+  "options.html", "options.js", "icons", "ui", "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs", "scripts", "test"
 ]);
 
 const manifest = JSON.parse(await readFile(resolve(root, "manifest.json"), "utf8"));
