@@ -1,161 +1,77 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <title>Sponskip</title>
+  <link rel="stylesheet" href="ui/theme.css">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { width: 300px; background: #121212; color: #f1f1f1; padding: 14px; user-select: none; }
-    .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #272727; padding-bottom: 10px; margin-bottom: 12px; }
-    .title { font-size: 14px; font-weight: 700; letter-spacing: 0.3px; display: flex; align-items: center; gap: 6px; }
-    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
-    .status-dot.inactive { background: #ef4444; }
-
-    /* uBlock style big counter box */
-    .stat-card {
-      background: #1a1a1a;
-      border: 1px solid #2e2e2e;
-      border-radius: 10px;
-      padding: 14px;
-      text-align: center;
-      margin-bottom: 12px;
-    }
-    .stat-number { font-size: 36px; font-weight: 800; color: #ff4d4d; line-height: 1; margin-bottom: 4px; }
-    .stat-label { font-size: 11px; text-transform: uppercase; color: #888; letter-spacing: 0.8px; font-weight: 600; }
-    .stat-source { font-size: 11px; color: #aaa; margin-top: 6px; }
-
-    /* Segment list */
-    .section-title { font-size: 11px; text-transform: uppercase; color: #888; font-weight: 600; margin-bottom: 6px; }
-    .segments-list { max-height: 140px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-    .segment-item {
-      background: #1e1e1e;
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-left: 3px solid #ff4d4d;
-    }
-    .segment-time { font-family: monospace; color: #ddd; font-weight: 600; }
-    .segment-badge { font-size: 10px; background: #2a2a2a; padding: 2px 6px; border-radius: 4px; color: #bbb; }
-    .empty-state { font-size: 12px; color: #666; text-align: center; padding: 12px 0; }
-
-    /* Toggle & Actions */
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: #1a1a1a;
-      padding: 8px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      margin-bottom: 10px;
-    }
-    /* Toggle Switch */
-    .switch {
-      position: relative;
-      display: inline-block;
-      width: 36px;
-      height: 20px;
-    }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .slider {
-      position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
-      background-color: #2e2e2e; transition: .2s; border-radius: 20px;
-    }
-    .slider:before {
-      position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px;
-      background-color: white; transition: .2s; border-radius: 50%;
-    }
-    input:checked + .slider { background-color: #ef4444; }
-    input:checked + .slider:before { transform: translateX(16px); }
-
-    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
-    button {
-      flex: 1;
-      padding: 7px;
-      background: #2563eb;
-      border: none;
-      border-radius: 6px;
-      color: #fff;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.secondary { background: #2a2a2a; color: #ccc; }
-    button:hover { opacity: 0.9; }
+    body{width:320px;user-select:none}
+    header{padding:9px 16px}
+    .pad{padding:10px 16px}
+    header{display:flex;align-items:center;justify-content:space-between}
+    #settingsBtn{border:0;background:none;font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:.2em;padding:6px 0}
+    .now{background:var(--yellow);color:var(--on-yellow);padding:12px 16px;display:grid;grid-template-columns:auto 1fr;gap:0 14px;align-items:center}
+    #count{font-weight:700;font-size:50px;line-height:1;letter-spacing:-.05em;grid-row:span 2}
+    .now strong{font-size:16px;font-weight:600;align-self:end}
+    #source{font-size:14px;align-self:start}
+    .status-dot{display:none}
+    .segments-list{max-height:112px;overflow-y:auto;padding:4px 16px}
+    .segment-item{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14px}
+    .segment-item:last-child{border-bottom:0}
+    .segment-time{font-weight:600}
+    .empty-state{padding:10px 0;color:var(--quiet);font-size:14px}
+    .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;font-weight:500}
+    .totals{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--panel)}
+    .totals b{display:block;font-size:24px;line-height:1.15;letter-spacing:-.03em}
+    .totals span,h2{font-size:13px;color:var(--quiet);font-weight:500}
+    .rule{border-top:1px solid var(--rule)}
+    .channel{display:flex;justify-content:space-between;gap:12px;padding:2px 0;font-size:14px}
+    .channel span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .channel .tc{font-weight:600}
+    .btn-row{display:flex;gap:8px;padding:10px 16px 8px}
+    .btn-row .btn{flex:1;font-size:14px;min-height:36px}
+    footer{padding:0 16px 10px;font-size:13px;color:var(--quiet)}
   </style>
 </head>
 <body>
-  <div class="header">
-    <div class="title">
-      <span class="status-dot" id="statusDot"></span>
-      Sponskip
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 76 84" aria-hidden="true"><path fill="currentColor" d="M0 0L22 12.2V71.8L0 84ZM37 20.5L76 42L37 63.5Z"/></svg>
+      Sponskip<span class="status-dot" id="statusDot"></span>
     </div>
-    <div style="display: flex; align-items: center; gap: 8px;">
-      <button id="settingsBtn" title="Open Settings Dashboard" style="background: none; border: none; color: #888; cursor: pointer; padding: 2px; display: flex; align-items: center;">
-        <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-      </button>
-      <span style="font-size: 11px; color: #777;">v1.0.0</span>
-    </div>
+    <button id="settingsBtn" type="button">Settings</button>
+  </header>
+
+  <div class="now">
+    <div id="count">0</div>
+    <strong id="countLabel">sponsor reads here</strong>
+    <div id="source">Waiting for a video</div>
   </div>
 
-  <div class="stat-card">
-    <div class="stat-number" id="count">0</div>
-    <div class="stat-label">Sponsors on this video</div>
-    <div class="stat-source" id="source">Waiting for video...</div>
-  </div>
-
-  <!-- Lifetime Analytics Grid -->
-  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
-    <div style="background: #1a1a1a; border: 1px solid #2e2e2e; border-radius: 8px; padding: 10px; text-align: center;">
-      <div style="font-size: 18px; font-weight: 800; color: #fff;" id="totalAdsStat">0</div>
-      <div style="font-size: 10px; text-transform: uppercase; color: #777; font-weight: 600;">Total Ads Skipped</div>
-    </div>
-    <div style="background: #1a1a1a; border: 1px solid #2e2e2e; border-radius: 8px; padding: 10px; text-align: center;">
-      <div style="font-size: 18px; font-weight: 800; color: #22c55e;" id="totalTimeStat">0m</div>
-      <div style="font-size: 10px; text-transform: uppercase; color: #777; font-weight: 600;">Time Saved</div>
-    </div>
-  </div>
-
-  <!-- Top Creator Ad Leaderboard -->
-  <div class="section-title">Most Sponsored Creators</div>
-  <div id="leaderboardList" style="background: #1a1a1a; border: 1px solid #2e2e2e; border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; font-size: 12px;">
-    <div class="empty-state" style="padding: 6px 0;">No creator history yet</div>
-  </div>
-
-  <div class="section-title">Detected Timestamps</div>
   <div class="segments-list" id="segmentsList">
-    <div class="empty-state">No sponsors detected yet</div>
+    <div class="empty-state">Open a YouTube video to check it.</div>
   </div>
 
-  <!-- Settings & Controls -->
-  <div class="toggle-row">
-    <div>
-      <div style="font-weight: 600; font-size: 12px;">Auto-skip playback</div>
-      <div style="font-size: 10px; color: #888;">Jump past ads automatically</div>
-    </div>
-    <label class="switch">
-      <input type="checkbox" id="autoSkipToggle" checked>
-      <span class="slider"></span>
-    </label>
+  <div class="pad rule">
+    <div class="toggle-row"><label for="autoSkipToggle">Skip automatically</label><span class="switch"><input type="checkbox" id="autoSkipToggle" checked><span class="slider"></span></span></div>
+    <div class="toggle-row"><label for="soundToggle">Chime on skip</label><span class="switch"><input type="checkbox" id="soundToggle"><span class="slider"></span></span></div>
   </div>
 
-  <div class="toggle-row">
-    <div>
-      <div style="font-weight: 600; font-size: 12px;">Play notification sound</div>
-      <div style="font-size: 10px; color: #888;">Subtle chime when ad is skipped</div>
-    </div>
-    <label class="switch">
-      <input type="checkbox" id="soundToggle">
-      <span class="slider"></span>
-    </label>
+  <div class="pad totals">
+    <div><b id="totalAdsStat">0</b><span>sponsor reads found</span></div>
+    <div><b id="totalTimeStat">0m</b><span>of sponsor time</span></div>
   </div>
 
-  <div class="btn-row">
-    <button id="rescanBtn">Force Re-scan</button>
-    <button class="secondary" id="ghBtn">GitHub</button>
+  <div class="pad">
+    <h2>Most sponsored channels</h2>
+    <div id="leaderboardList"><div class="empty-state">None yet</div></div>
   </div>
+
+  <div class="btn-row rule">
+    <button class="btn" id="rescanBtn" type="button">Check again</button>
+    <button class="btn" id="ghBtn" type="button">GitHub</button>
+  </div>
+  <footer>Using <a href="https://sponsor.ajay.app/" target="_blank" rel="noopener">SponsorBlock</a> data. Version <span id="version"></span></footer>
 
   <script src="popup.js"></script>
 </body>

@@ -100,7 +100,7 @@ function getChannelName() {
 async function analyze(id, force = false) {
   currentId = id;
   segments = [];
-  showBadge("🔍 scanning for sponsors…");
+  showBadge("Checking for sponsor reads");
   try {
     let transcript = null;
     try { transcript = await getCaptions(id); } catch (e) { log("captions failed", e); }
@@ -118,10 +118,10 @@ async function analyze(id, force = false) {
     if (id !== currentId) return; // user navigated away mid-scan
     segments = res?.segments || [];
     log(`Detection result (${res?.source}):`, segments);
-    showBadge(segments.length ? `⏭️ ${segments.length} sponsor segment(s) will be skipped` : `✅ no sponsors found (${res?.source || 'none'})`, 4000);
+    showBadge(segments.length ? `${segments.length} sponsor read${segments.length === 1 ? "" : "s"} found` : "No sponsor reads found", 4000);
   } catch (e) {
     log("analyze error", e);
-    showBadge("⚠️ sponsor scan failed", 4000);
+    showBadge("Couldn’t check for sponsor reads", 4000);
   }
 }
 
@@ -175,7 +175,7 @@ const tickInterval = setInterval(() => {
     if (v.currentTime >= s.start && v.currentTime < s.end - 0.5) {
       v.currentTime = s.end;
       if (userSettings.playSound) playSkipChime();
-      showBadge(`⏭️ skipped sponsor (${Math.round(s.end - s.start)}s)`, 2500);
+      showBadge(`Skipped a ${Math.round(s.end - s.start)}s sponsor read`, 2500);
       log("skipped", s);
     }
   }
@@ -186,7 +186,7 @@ function showBadge(text, ms) {
   if (!userSettings.showToast) return;
   if (!badge) {
     badge = document.createElement("div");
-    badge.style.cssText = "position:fixed;bottom:24px;left:24px;z-index:99999;background:#111d;color:#fff;padding:8px 12px;border-radius:8px;font:13px system-ui";
+    badge.style.cssText = "position:fixed;bottom:24px;left:24px;z-index:99999;background:#ffd21f;color:#15171a;padding:10px 14px;border-radius:8px;font:600 14px system-ui";
     document.body.appendChild(badge);
   }
   badge.textContent = text;

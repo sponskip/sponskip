@@ -81,5 +81,6 @@ async function updateBadge(tabId, count, enabled) {
     return;
   }
   await chrome.action.setBadgeText({ tabId, text: String(count) });
-  await chrome.action.setBadgeBackgroundColor({ tabId, color: "#e53e3e" });
+  await chrome.action.setBadgeBackgroundColor({ tabId, color: "#ffd21f" });
+  await chrome.action.setBadgeTextColor?.({ tabId, color: "#15171a" });
 }

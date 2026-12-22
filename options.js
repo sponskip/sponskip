@@ -31,14 +31,14 @@ async function initSettings() {
 function leaderboardRow(rank, name, count) {
   const row = document.createElement("tr");
   const rankCell = document.createElement("td");
-  rankCell.style.cssText = `font-weight:700;color:${rank === 0 ? "#ef4444" : "#888"};`;
-  rankCell.textContent = rank === 0 ? "👑 #1" : `#${rank + 1}`;
+  rankCell.className = "tc";
+  rankCell.textContent = String(rank + 1);
   const nameCell = document.createElement("td");
-  nameCell.style.fontWeight = "600";
+  nameCell.className = "name";
   nameCell.textContent = name;
   const countCell = document.createElement("td");
-  countCell.style.cssText = "font-weight:700;color:#ef4444;";
-  countCell.textContent = `${count} sponsor read${count === 1 ? "" : "s"}`;
+  countCell.className = "tc";
+  countCell.textContent = String(count);
   row.append(rankCell, nameCell, countCell);
   return row;
 }
@@ -56,8 +56,8 @@ async function loadAnalytics() {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.colSpan = 3;
-    cell.style.cssText = "text-align:center;color:#666;";
-    cell.textContent = "No channel statistics recorded yet.";
+    cell.className = "none";
+    cell.textContent = "Nothing yet. Watch a few videos and come back.";
     row.append(cell);
     body.replaceChildren(row);
     return;
@@ -66,7 +66,7 @@ async function loadAnalytics() {
 }
 
 document.getElementById("clearDataBtn").onclick = async () => {
-  if (!confirm("Are you sure you want to reset your lifetime stats?")) return;
+  if (!confirm("Delete your stats and saved timestamps? This can’t be undone.")) return;
   const settings = await chrome.storage.local.get({ autoSkip: true, playSound: false, showToast: true, showBadgeCount: true });
   await chrome.storage.local.clear();
   await chrome.storage.local.set(settings);
@@ -74,4 +74,5 @@ document.getElementById("clearDataBtn").onclick = async () => {
   showSaveNotice();
 };
 
+document.getElementById("version").textContent = chrome.runtime.getManifest().version;
 initSettings();

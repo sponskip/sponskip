@@ -13,7 +13,7 @@ function emptyState(text) {
 
 function renderSegments(container, segments) {
   if (segments.length === 0) {
-    container.replaceChildren(emptyState("No sponsor segments detected"));
+    container.replaceChildren(emptyState("Nothing to skip"));
     return;
   }
 
@@ -21,11 +21,11 @@ function renderSegments(container, segments) {
     const item = document.createElement("div");
     item.className = "segment-item";
     const time = document.createElement("span");
-    time.className = "segment-time";
-    time.textContent = `⏱ ${formatTime(segment.start)} ➔ ${formatTime(segment.end)}`;
+    time.className = "segment-time tc";
+    time.textContent = `${formatTime(segment.start)} to ${formatTime(segment.end)}`;
     const label = document.createElement("span");
-    label.className = "segment-badge";
-    label.textContent = `${Math.round(segment.end - segment.start)}s (${segment.reason || "sponsor"})`;
+    label.className = "quiet";
+    label.textContent = `${Math.round(segment.end - segment.start)}s${segment.reason === "selfpromo" ? ", self-promo" : ""}`;
     item.append(time, label);
     return item;
   });
@@ -34,29 +34,31 @@ function renderSegments(container, segments) {
 
 function renderLeaderboard(container, channels) {
   if (channels.length === 0) {
-    container.replaceChildren(emptyState("No creator history yet"));
+    container.replaceChildren(emptyState("None yet"));
     return;
   }
 
-  const rows = channels.slice(0, 3).map(([name, count], index) => {
+  const rows = channels.slice(0, 3).map(([name, count]) => {
     const row = document.createElement("div");
-    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #242424;";
+    row.className = "channel";
     const creator = document.createElement("span");
-    creator.style.cssText = "color:#ddd;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px;";
-    creator.textContent = `${index === 0 ? "👑 " : ""}${name}`;
+    creator.textContent = name;
     const total = document.createElement("span");
-    total.style.cssText = "font-weight:700;color:#ff4d4d;";
-    total.textContent = `${count} ad${count === 1 ? "" : "s"}`;
+    total.className = "tc";
+    total.textContent = String(count);
     row.append(creator, total);
     return row;
   });
   container.replaceChildren(...rows);
 }
 
+const SOURCE_LABELS = { sponsorblock: "Marked by SponsorBlock users", keywords: "Found in the captions" };
+
 async function loadData() {
+  document.getElementById("version").textContent = chrome.runtime.getManifest().version;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.url?.includes("youtube.com/watch")) {
-    document.getElementById("source").textContent = "Not a YouTube watch page";
+    document.getElementById("source").textContent = "This isn’t a YouTube video";
     document.getElementById("statusDot").classList.add("inactive");
     return;
   }
@@ -69,7 +71,8 @@ async function loadData() {
   const source = data[`${key}_source`] || "scanned";
 
   document.getElementById("count").textContent = String(segments.length);
-  document.getElementById("source").textContent = segments.length ? `Detected via ${source}` : "No ads found on this video";
+  document.getElementById("countLabel").textContent = segments.length === 1 ? "sponsor read here" : "sponsor reads here";
+  document.getElementById("source").textContent = segments.length ? SOURCE_LABELS[source] || "Found earlier" : "None found in this video";
   renderSegments(document.getElementById("segmentsList"), segments);
 
   const lifetime = await chrome.storage.local.get({ totalAdsSkipped: 0, totalSecondsSaved: 0, channelStats: {} });
