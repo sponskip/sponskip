@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Sponskip",
-  "version": "1.0.2",
-  "description": "Skip SponsorBlock sponsor segments and locally detected sponsor reads on YouTube.",
+  "version": "1.0.3",
+  "description": "Jumps past sponsor reads in YouTube videos. Free, no account, no ads.",
   "permissions": ["storage"],
   "icons": {
     "16": "icons/icon16.png",

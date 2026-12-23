@@ -6,7 +6,7 @@ Sponskip runs on supported YouTube watch pages. It reads the active page's video
 
 ## Data Sponskip stores
 
-Sponskip stores its settings, cached segment timestamps, and aggregate skip statistics in `chrome.storage.local` on the device. It does not use Chrome sync storage.
+Sponskip stores its settings, segment timestamps for videos you have opened, and totals of sponsor reads found per channel in `chrome.storage.local` on the device. It does not use Chrome sync storage.
 
 ## Third-party request
 
@@ -19,6 +19,10 @@ Sponskip includes no analytics, advertising, telemetry, or error-reporting servi
 ## Your controls
 
 You can disable auto-skip, skip notifications, badge counts, and sound notifications in Sponskip's settings. Clearing extension data removes cached segments and local statistics.
+
+## Limited use
+
+Sponskip's use of this information complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including the Limited Use requirements. It is used only to find and skip sponsor reads.
 
 ## No affiliation
 
