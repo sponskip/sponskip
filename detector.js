@@ -103,7 +103,7 @@ const SponsorDetector = (() => {
   function findSegment(lines, index) {
     let start = lines[index].t;
     for (let cursor = index - 1; cursor >= 0 && lines[index].t - lines[cursor].t <= 14; cursor -= 1) {
-      if (/^[-—&gt;]+\s*|before we|take a (quick )?break|want to tell you|quick word/i.test(lines[cursor].text)) {
+      if (/^[-—>]+\s*|before we|take a (quick )?break|want to tell you|quick word/i.test(lines[cursor].text)) {
         start = lines[cursor].t;
         break;
       }

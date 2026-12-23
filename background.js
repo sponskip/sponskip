@@ -1,6 +1,11 @@
 importScripts("detector.js");
 
 const CACHE_PREFIX = "v2_seg_";
+// New videos often get marked within hours, so check unmarked ones again sooner.
+const MARKED_TTL = 7 * 24 * 60 * 60 * 1000;
+const UNMARKED_TTL = 60 * 60 * 1000;
+// Give up on a slow lookup so the video is never left waiting.
+const LOOKUP_TIMEOUT = 8000;
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message.type !== "analyze") return;
@@ -9,7 +14,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     async (result) => {
       const segments = result?.segments || [];
       await updateBadge(sender.tab?.id, segments.length, message.showBadgeCount !== false);
-      if (segments.length > 0) await recordStats(message.channelName, segments);
+      if (segments.length > 0 && result.isNew) await recordStats(message.channelName, segments);
       reply(result);
     },
     async (error) => {
@@ -29,35 +34,44 @@ chrome.runtime.onInstalled.addListener(async () => {
 
 async function findSegments(videoId, transcript, force = false) {
   const key = `${CACHE_PREFIX}${videoId}`;
-  if (!force) {
-    const cached = await chrome.storage.local.get([key, `${key}_source`]);
-    if (cached[key]) return { segments: cached[key], source: cached[`${key}_source`] || "cache" };
+  const cached = await chrome.storage.local.get([key, `${key}_source`, `${key}_at`]);
+  const saved = cached[key] || [];
+  const savedSource = cached[`${key}_source`] || "cache";
+  const keepFor = savedSource === "sponsorblock" ? MARKED_TTL : UNMARKED_TTL;
+  if (!force && cached[key] && Date.now() - (cached[`${key}_at`] || 0) < keepFor) {
+    return { segments: saved, source: savedSource, isNew: false };
   }
 
-  const sponsorBlockSegments = await sponsorBlock(videoId);
-  const segments = sponsorBlockSegments.length > 0
-    ? sponsorBlockSegments
+  const marked = await sponsorBlock(videoId);
+  if (!marked && saved.length > 0) return { segments: saved, source: savedSource, isNew: false };
+
+  const segments = marked?.length
+    ? marked
     : transcript
       ? SponsorDetector.detectByKeywords(transcript)
       : [];
-  const source = sponsorBlockSegments.length > 0 ? "sponsorblock" : transcript ? "keywords" : "no captions available";
-  await chrome.storage.local.set({ [key]: segments, [`${key}_source`]: source });
-  return { segments, source };
+  const source = marked?.length ? "sponsorblock" : transcript ? "keywords" : "no captions available";
+  // A failed lookup is saved as already expired, so the next visit asks again.
+  await chrome.storage.local.set({ [key]: segments, [`${key}_source`]: source, [`${key}_at`]: marked ? Date.now() : 0 });
+  return { segments, source, isNew: saved.length === 0 };
 }
 
+// Returns the marked segments, [] when nobody has marked the video, or null when the lookup failed.
 async function sponsorBlock(videoId) {
   try {
     const response = await fetch(
-      `https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(videoId)}&categories=["sponsor","selfpromo"]`
+      `https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(videoId)}&categories=["sponsor","selfpromo"]`,
+      { signal: AbortSignal.timeout(LOOKUP_TIMEOUT) }
     );
-    if (!response.ok) return [];
+    if (response.status === 404) return [];
+    if (!response.ok) return null;
     return (await response.json()).map((segment) => ({
       start: segment.segment[0],
       end: segment.segment[1],
       reason: segment.category
     }));
   } catch {
-    return [];
+    return null;
   }
 }
 
