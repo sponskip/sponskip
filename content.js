@@ -1,5 +1,5 @@
 // Runs on YouTube. When a video opens, it gets captions, asks for sponsor
-// timestamps (cached -> SponsorBlock -> local caption matching), then auto-skips.
+// timestamps (cached -> SponsorBlock -> local caption model), then auto-skips.
 let segments = [];
 let currentId = null;
 
@@ -59,6 +59,7 @@ async function getCaptions(id) {
 
   try {
     const res = await fetch(track.baseUrl);
+    if (!res.ok) return null;
     const xmlText = await res.text();
     if (!xmlText || xmlText.length < 50) return null;
 

@@ -15,7 +15,7 @@ function start() {
   let listener;
   const context = {
     importScripts: () => {},
-    SponsorDetector: { detectByKeywords: () => [] },
+    SponsorDetector: { detect: () => [] },
     encodeURIComponent,
     Date: { now: () => state.now },
     AbortSignal: { timeout: (ms) => ({ ms }) },
