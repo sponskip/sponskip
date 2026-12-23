@@ -16,7 +16,7 @@ Chrome Web Store availability will be linked here after the listing is approved.
 ## How it works
 
 1. Sponskip requests public SponsorBlock timestamps for `sponsor` and `selfpromo` segments.
-2. If no public segment is available and captions are available, Sponskip checks caption text locally for sponsor-read patterns.
+2. If no public segment is available and captions are available, a small model that ships with Sponskip looks for sponsor reads in the caption text, on your computer. [How it was made and how well it does](docs/DETECTOR.md).
 3. With auto-skip enabled, Sponskip seeks the YouTube player past detected segments.
 
 ## Limitations
@@ -45,4 +45,4 @@ Sponskip uses the public [SponsorBlock API](https://sponsor.ajay.app/) for crowd
 
 ## License
 
-Sponskip is source-available under its [proprietary non-commercial license](LICENSE). It is not open source.
+Sponskip is source-available under its [proprietary non-commercial license](LICENSE). It is not open source. The one exception is `detector-model.js`, which learned from SponsorBlock data and is shared under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See [docs/DETECTOR.md](docs/DETECTOR.md#licences).

@@ -1,135 +1,203 @@
-// Pure caption-based sponsor detection. This file intentionally has no Chrome APIs
-// so it can be tested with Node as well as loaded by the service worker.
+// Finds likely sponsor reads in a caption transcript, on the user's computer.
+// No Chrome APIs here, so it runs in Node tests as well as in the service worker.
+// The numbers it uses are in detector-model.js. docs/DETECTOR.md explains how they were made.
 const SponsorDetector = (() => {
-  const SPONSOR_DECLARATION = new RegExp(
-    "(" + [
-      "today'?s sponsor",
-      "this (video|episode|stream|show|conversation|interview|podcast) is (brought to you|sponsored|made possible|supported|presented)",
-      "sponsored by",
-      "brought to you by",
-      "presenting sponsor",
-      "sponsor of this (podcast|video|show|channel|episode)",
-      "thanks? (to )?[\\w\\s]+ for sponsoring",
-      "partnered with",
-      "a (quick )?word from (our|today'?s) sponsor",
-      "support for (today'?s episode|this show|our podcast) comes from",
-      "our partners? at",
-      "seamless segue to (our|today'?s) sponsor",
-      "smooth segue to (our|today'?s) sponsor",
-      "our sponsor,? [\\w\\s]+"
-    ].join("|") + ")",
-    "i"
-  );
+  const MODEL = typeof SPONSOR_MODEL !== "undefined" ? SPONSOR_MODEL : require("./detector-model.js");
+  const STEP = MODEL.step; // seconds between the moments that get a score
 
-  const COMMERCIAL_CTA = new RegExp(
-    "(" + [
-      "(promo|discount|coupon|offer) code",
-      "\\b(use|enter|apply)\\s+(the\\s+)?(promo\\s+|discount\\s+)?code\\b",
-      "link (is )?(in the|down) (description|below|show notes)",
-      "link down below",
-      "\\b\\d+ ?% (off|discount|cashback|cash back|savings)\\b",
-      "\\b(save|get) (\\d+ ?%|\\$\\d+)\\b",
-      "\\bfree trial\\b",
-      "\\bfree shipping\\b",
-      "\\bmoney[- ]back guarantee\\b",
-      "\\b(head over|go|visit)\\s+(to|on)?\\s+[a-z0-9-]+\\.(com|io|co|ai|org|net|store|app)\\b",
-      "\\b[a-z0-9-]+\\.(com|io|co|ai|org|net|store|app)\\/[a-z0-9_\\.-]+\\b",
-      "\\bfirst \\d[\\d,]* (people|users|listeners|viewers)\\b",
-      "\\bexclusive deal\\b",
-      "\\bspecial offer\\b"
-    ].join("|") + ")",
-    "i"
-  );
+  const WORD = /[a-z0-9']+(?:[./][a-z0-9]+)*/g;
+  const DOMAIN = /\.(com|io|co|ai|org|net|app|ly|fm|tv|gg|me|us|dev|store|shop|health|xyz)\b/;
+  const CUES = MODEL.cues.map((source) => new RegExp(source, "g"));
 
-  const KNOWN_SPONSORS = new RegExp(
-    "\\b(" + [
-      "ridge wallet", "dbrand", "squarespace", "nordvpn", "expressvpn", "surfshark",
-      "manscaped", "raycon", "betterhelp", "hellofresh", "factor meals", "casetify",
-      "grammarly", "audible", "skillshare", "brilliant", "incogni", "aura",
-      "displate", "anker", "secretlab", "ifixit", "ugreen", "lttstore",
-      "axon", "ramp", "deel", "brex", "honey"
-    ].join("|") + ")\\b",
-    "i"
-  );
+  const words = new Map(MODEL.words.split("\n").map((word, index) => [word, index]));
+  const brands = new Set(MODEL.brands.split("\n"));
 
-  const RETURN = new RegExp(
-    "(" + [
-      "\\banyway",
-      "back to (the|our) (video|topic|build|benchmarks|show|review|conversation|interview)",
-      "let'?s get back (to|into)",
-      "where were we",
-      "with that out of the way",
-      "so,? back to",
-      "moving on",
-      "without further ado",
-      "thanks again to"
-    ].join("|") + ")",
-    "i"
-  );
-
-  const MAX_AD = 120;
-  const QUIET_GAP = 16;
-  const MIN_AD = 12;
-
-  function detectByKeywords(transcript) {
-    const lines = transcript.split("\n").map((line) => {
-      const match = line.match(/^\[(\d+)\]\s*(.*)$/);
-      return match && { t: Number(match[1]), text: match[2] };
-    }).filter(Boolean);
-
-    const segments = [];
-    const overlapsSegment = (time) => segments.some((segment) => time >= segment.start && time <= segment.end);
-
-    for (let index = 0; index < lines.length; index += 1) {
-      if (overlapsSegment(lines[index].t) || !SPONSOR_DECLARATION.test(lines[index].text)) continue;
-      const segment = findSegment(lines, index);
-      if (segment) segments.push(segment);
+  function tokenize(text) {
+    const tokens = [];
+    for (const word of text.toLowerCase().replaceAll("’", "'").match(WORD) || []) {
+      const domain = word.match(DOMAIN);
+      if (domain) {
+        const name = word.slice(0, domain.index).replace(/[^a-z]/g, " ").trim().split(/\s+/).pop();
+        if (name) tokens.push(name);
+        tokens.push("xurl");
+      } else {
+        for (const part of word.split(/[./]/)) if (part) tokens.push(part.replace(/\d+/g, "0"));
+      }
     }
-
-    for (let index = 0; index < lines.length; index += 1) {
-      if (overlapsSegment(lines[index].t)) continue;
-      if (!KNOWN_SPONSORS.test(lines[index].text) && !COMMERCIAL_CTA.test(lines[index].text)) continue;
-      const window = lines.filter((line) => line.t >= lines[index].t && line.t <= lines[index].t + 55);
-      const hasCommercialSignal = window.some((line) => COMMERCIAL_CTA.test(line.text));
-      const hasBrandSignal = window.some((line) => KNOWN_SPONSORS.test(line.text));
-      if (!hasCommercialSignal || !hasBrandSignal) continue;
-      const segment = findSegment(lines, index);
-      if (segment && !overlapsSegment(segment.start)) segments.push(segment);
-    }
-
-    return segments.sort((left, right) => left.start - right.start);
+    return tokens;
   }
 
-  function findSegment(lines, index) {
-    let start = lines[index].t;
-    for (let cursor = index - 1; cursor >= 0 && lines[index].t - lines[cursor].t <= 14; cursor -= 1) {
-      if (/^[-—>]+\s*|before we|take a (quick )?break|want to tell you|quick word/i.test(lines[cursor].text)) {
-        start = lines[cursor].t;
-        break;
-      }
-    }
-
-    let lastAd = lines[index].t;
-    let end = null;
-    for (let cursor = index; cursor < lines.length && lines[cursor].t - start <= MAX_AD; cursor += 1) {
-      const { t, text } = lines[cursor];
-      if (RETURN.test(text) && t - start >= MIN_AD) {
-        end = t;
-        break;
-      }
-      if (COMMERCIAL_CTA.test(text) || KNOWN_SPONSORS.test(text)) {
-        lastAd = t;
-      } else if (t - lastAd > QUIET_GAP && t - start >= MIN_AD) {
-        end = lines[cursor - 1]?.t || lastAd;
-        break;
-      }
-    }
-
-    end = end || Math.min(lastAd + 6, start + MAX_AD);
-    return end - start >= MIN_AD ? { start, end, reason: "sponsor" } : null;
+  // Gives every word a time by spreading each caption line across the gap to the next one.
+  function readTranscript(transcript) {
+    const lines = transcript.split("\n")
+      .map((line) => line.match(/^\[(\d+)\]\s*(.*)$/))
+      .filter(Boolean)
+      .map((match) => ({ time: Number(match[1]), tokens: tokenize(match[2]) }));
+    const tokens = [];
+    const times = [];
+    lines.forEach((line, index) => {
+      const next = index + 1 < lines.length ? lines[index + 1].time : line.time + 4;
+      const gap = Math.min(Math.max(next - line.time, 1), 8) / Math.max(line.tokens.length, 1);
+      line.tokens.forEach((token, position) => {
+        tokens.push(token);
+        times.push(line.time + position * gap);
+      });
+    });
+    return { tokens, times };
   }
 
-  return { detectByKeywords };
+  // Replaces known sponsor names with one shared marker, so "by Acme" and "by Squarespace" read the same.
+  function markBrands(tokens) {
+    const marked = tokens.slice();
+    for (let index = 0; index < tokens.length; index += 1) {
+      for (let size = 3; size > 0; size -= 1) {
+        if (index + size > tokens.length || !brands.has(tokens.slice(index, index + size).join(" "))) continue;
+        marked.fill("", index, index + size);
+        marked[index] = "xbrand";
+        index += size - 1;
+        break;
+      }
+    }
+    return marked;
+  }
+
+  function firstAtOrAfter(times, time) {
+    let low = 0;
+    let high = times.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (times[middle] < time) low = middle + 1; else high = middle;
+    }
+    return low;
+  }
+
+  // Step 1: how much do the 20 seconds around each moment sound like an ad?
+  function scoreWording(tokens, times, count) {
+    const scores = new Float64Array(count);
+    for (let step = 0; step < count; step += 1) {
+      const nearby = tokens
+        .slice(firstAtOrAfter(times, step * STEP - MODEL.before), firstAtOrAfter(times, step * STEP + MODEL.after))
+        .filter(Boolean);
+      const found = new Set();
+      nearby.forEach((token, index) => {
+        const single = words.get(token);
+        if (single !== undefined) found.add(single);
+        const pair = index + 1 < nearby.length ? words.get(`${token} ${nearby[index + 1]}`) : undefined;
+        if (pair !== undefined) found.add(pair);
+      });
+      let total = 0;
+      let length = 0;
+      for (const index of found) {
+        const rarity = MODEL.rarity[index] / 100;
+        total += rarity * MODEL.weight[index] / 100;
+        length += rarity * rarity;
+      }
+      scores[step] = total / Math.sqrt(Math.max(length, 1e-9)) + MODEL.wordingBias;
+    }
+    return scores;
+  }
+
+  // Counts opening lines, calls to action, returns to the show, and sponsor names at each moment.
+  function countCues(tokens, marked, times, count) {
+    const at = (index) => Math.min(Math.floor(times[index] / STEP), count - 1);
+    const text = tokens.join(" ");
+    const starts = [];
+    let position = 0;
+    for (const token of tokens) {
+      starts.push(position);
+      position += token.length + 1;
+    }
+    const counts = CUES.map((cue) => {
+      const row = new Uint8Array(count);
+      for (const match of text.matchAll(cue)) {
+        let index = firstAtOrAfter(starts, match.index);
+        if (starts[index] !== match.index) index -= 1;
+        row[at(index)] = Math.min(2, row[at(index)] + 1);
+      }
+      return row;
+    });
+    const named = new Uint8Array(count);
+    marked.forEach((token, index) => {
+      if (token === "xbrand") named[at(index)] = Math.min(2, named[at(index)] + 1);
+    });
+    return [...counts, named];
+  }
+
+  // Step 2: weigh the wording and the cues in the minutes before and after each moment.
+  function scoreTiming(wording, cues, count) {
+    const totals = cues.map((row) => {
+      const total = [0];
+      row.forEach((value) => total.push(total[total.length - 1] + value));
+      return total;
+    });
+    const clamp = (value) => Math.min(Math.max(value, 0), count);
+    const scores = new Float64Array(count);
+    for (let step = 0; step < count; step += 1) {
+      const features = [];
+      for (const shift of MODEL.shifts) {
+        const from = step - shift;
+        features.push(from >= 0 && from < count ? Math.min(Math.max(wording[from], -6), 4) + 6 : 0);
+      }
+      for (const total of totals) {
+        for (const [from, to] of MODEL.spans) features.push(Math.min(total[clamp(step + to)] - total[clamp(step + from)], 3));
+      }
+      features.push(Number(step < 6), Number(step < 24), Number(step > count - 12), Number(step > count - 36));
+      scores[step] = features.reduce((sum, value, index) => sum + value * MODEL.timing[index], MODEL.timingBias);
+    }
+    return scores;
+  }
+
+  // Step 3: the best set of start and end points, where every switch has a cost.
+  function findRuns(scores) {
+    const cost = MODEL.switchCost;
+    const history = [];
+    let ad = -cost;
+    let show = 0;
+    for (const score of scores) {
+      const stayAd = ad >= show - cost;
+      const stayShow = show >= ad - cost;
+      const nextAd = (stayAd ? ad : show - cost) + score;
+      show = stayShow ? show : ad - cost;
+      ad = nextAd;
+      history.push([stayAd, stayShow]);
+    }
+    const inAd = new Array(scores.length);
+    let state = ad - cost > show;
+    for (let step = scores.length - 1; step >= 0; step -= 1) {
+      inAd[step] = state;
+      state = state ? history[step][0] : !history[step][1];
+    }
+    const runs = [];
+    for (let step = 0; step < inAd.length; step += 1) {
+      if (!inAd[step]) continue;
+      const first = step;
+      while (inAd[step + 1]) step += 1;
+      runs.push([first, step]);
+    }
+    return runs;
+  }
+
+  // One score per moment: above zero means "more likely an ad than the show".
+  function scoreMoments(transcript) {
+    const { tokens, times } = readTranscript(transcript);
+    if (tokens.length === 0) return [];
+    const count = Math.floor((times[times.length - 1] + STEP) / STEP) + 1;
+    const marked = markBrands(tokens);
+    const wording = scoreWording(marked, times, count);
+    return Array.from(scoreTiming(wording, countCues(tokens, marked, times, count), count));
+  }
+
+  function pickReads(moments) {
+    const scores = moments.map((score) => score - MODEL.threshold);
+    return findRuns(scores)
+      .filter(([first, last]) => scores.slice(first, last + 1).reduce((sum, score) => sum + score, 0) >= MODEL.minScore)
+      .map(([first, last]) => ({ start: first * STEP + MODEL.trimStart, end: last * STEP - MODEL.trimEnd, reason: "sponsor" }))
+      .filter(({ start, end }) => end - start >= MODEL.minLength && end - start <= MODEL.maxLength);
+  }
+
+  const detect = (transcript) => pickReads(scoreMoments(transcript));
+
+  return { detect };
 })();
 
 if (typeof module !== "undefined") module.exports = SponsorDetector;

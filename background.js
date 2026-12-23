@@ -1,4 +1,4 @@
-importScripts("detector.js");
+importScripts("detector-model.js", "detector.js");
 
 const CACHE_PREFIX = "v2_seg_";
 // New videos often get marked within hours, so check unmarked ones again sooner.
@@ -48,7 +48,7 @@ async function findSegments(videoId, transcript, force = false) {
   const segments = marked?.length
     ? marked
     : transcript
-      ? SponsorDetector.detectByKeywords(transcript)
+      ? SponsorDetector.detect(transcript)
       : [];
   const source = marked?.length ? "sponsorblock" : transcript ? "keywords" : "no captions available";
   // A failed lookup is saved as already expired, so the next visit asks again.

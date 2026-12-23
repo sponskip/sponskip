@@ -12,7 +12,7 @@
 ```bash
 node scripts/validate-package.mjs
 stage_dir=$(mktemp -d)
-cp manifest.json background.js content.js detector.js popup.html popup.js options.html options.js LICENSE "$stage_dir"
+cp manifest.json background.js content.js detector.js detector-model.js popup.html popup.js options.html options.js LICENSE "$stage_dir"
 cp -R icons ui "$stage_dir"
 node scripts/validate-package.mjs "$stage_dir"
 (cd "$stage_dir" && zip -qr "$OLDPWD/sponskip-v1.0.3.zip" .)

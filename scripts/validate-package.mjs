@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 const root = resolve(process.argv[2] || process.cwd());
 const allowed = new Set([
-  "manifest.json", "background.js", "content.js", "detector.js", "popup.html", "popup.js",
+  "manifest.json", "background.js", "content.js", "detector.js", "detector-model.js", "popup.html", "popup.js",
   "options.html", "options.js", "icons", "ui", "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs", "scripts", "test"
 ]);
 
